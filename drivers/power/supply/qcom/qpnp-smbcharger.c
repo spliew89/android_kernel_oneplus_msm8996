@@ -6805,7 +6805,7 @@ static int smbchg_battery_get_property(struct power_supply *psy,
 		val->intval = get_prop_batt_health(chip);
 		break;
 	case POWER_SUPPLY_PROP_TECHNOLOGY:
-		val->intval = POWER_SUPPLY_TECHNOLOGY_LION;
+		val->intval = POWER_SUPPLY_TECHNOLOGY_LIPO;
 		break;
 	case POWER_SUPPLY_PROP_FLASH_CURRENT_MAX:
 		val->intval = smbchg_calc_max_flash_current(chip);
@@ -10058,7 +10058,7 @@ static const struct file_operations proc_ship_mode_operations = {
 #endif
 
 /* for usb notification */
-static int set_usb_redetec(const char *val, struct kernel_param *kp)
+static int set_usb_redetec(const char *val, const struct kernel_param *kp)
 {
 	struct smbchg_chip *chip = g_chip;
 	enum power_supply_type usb_supply_type;

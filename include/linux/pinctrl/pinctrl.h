@@ -39,10 +39,12 @@ struct pinctrl_pin_desc {
 	unsigned number;
 	const char *name;
 	void *drv_data;
+	bool no_read;
 };
 
 /* Convenience macro to define a single named or anonymous pin descriptor */
-#define PINCTRL_PIN(a, b) { .number = a, .name = b }
+#define PINCTRL_PIN(a, b) { .number = a, .name = b, .no_read = false }
+#define PINCTRL_PIN_NR(a, b) { .number = a, .name = b, .no_read = true }
 #define PINCTRL_PIN_ANON(a) { .number = a }
 
 /**
