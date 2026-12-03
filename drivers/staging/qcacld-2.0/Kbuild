@@ -10,7 +10,11 @@ ifeq ($(KERNEL_BUILD),1)
 	WLAN_ROOT := drivers/staging/qcacld-2.0
 endif
 
+ifeq ($(CONFIG_ARCH_MSM8996),y)
+CONFIG_QCA_CLD_WLAN_PROFILE ?= msm8996
+else
 CONFIG_QCA_CLD_WLAN_PROFILE ?= default
+endif
 
 include $(WLAN_ROOT)/configs/$(CONFIG_QCA_CLD_WLAN_PROFILE)_defconfig
 

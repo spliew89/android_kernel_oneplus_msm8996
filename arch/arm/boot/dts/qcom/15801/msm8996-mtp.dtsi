@@ -1098,21 +1098,8 @@
 
 &firmware {
 	android {
-		fstab {
-			system {
-				compatible = "android,system";
-				dev = "/dev/block/platform/soc/624000.ufshc/by-name/system";
-				type = "ext4";
-				mnt_flags = "ro,barrier=1";
-				fsmgr_flags = "wait";
-				status = "ok";
-			};
-		};
+		/delete-node/ fstab;
 	};
-};
-
-&android_vendor {
-	status = "disabled";
 };
 
 &i2c_6 { /* BLSP1 QUP6 */
@@ -2317,10 +2304,6 @@
 	qcom,fg-cc-cv-threshold-mv = <4310>;
 	qcom,fg-cutoff-voltage-mv=<3200>;
 	oem,use_external_fg;
-};
-
-&lab_regulator {
-	com,qpnp-lab-max-precharge-time = <300>;
 };
 
 &pmi8994_wled {
