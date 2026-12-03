@@ -1865,11 +1865,7 @@ static void smbchg_usb_update_online_work(struct work_struct *work)
 	struct smbchg_chip *chip = container_of(work,
 				struct smbchg_chip,
 				usb_set_online_work);
-	bool user_enabled = !get_client_vote(chip->usb_suspend_votable,
-						USER_EN_VOTER);
-	int online;
-
-	online = user_enabled && chip->usb_present && !chip->very_weak_charger;
+	int online = chip->usb_present && !chip->very_weak_charger;
 
 	mutex_lock(&chip->usb_set_online_lock);
 	if (chip->usb_online != online) {
@@ -2484,6 +2480,8 @@ static void smbchg_parallel_usb_enable(struct smbchg_chip *chip,
 			"Couldn't set Vflt on parallel psy rc: %d\n", rc);
 		return;
 	}
+	power_supply_set_voltage_limit(chip->usb_psy,
+		(chip->vfloat_mv + 50) * 1000);
 	/* Set USB ICL */
 	target_icl_ma = get_effective_result_locked(chip->usb_icl_votable);
 	if (target_icl_ma < 0) {
@@ -3489,9 +3487,11 @@ static int smbchg_float_voltage_set(struct smbchg_chip *chip, int vfloat_mv)
 
 	if (rc)
 		dev_err(chip->dev, "Couldn't set float voltage rc = %d\n", rc);
-	else
+	else {
 		chip->vfloat_mv = vfloat_mv;
-
+		power_supply_set_voltage_limit(chip->usb_psy,
+			chip->vfloat_mv * 1000);
+	}
 	return rc;
 }
 
@@ -9877,7 +9877,7 @@ static int set_dash_charger_present(int status)
 #endif
 		}
 		power_supply_changed(g_chip->batt_psy);
-		pr_info("dash_present = %d, charger_present = %d\n",
+		pr_debug("dash_present = %d, charger_present = %d\n",
 				g_chip->dash_present, charger_present);
 	} else {
 		pr_err("set_dash_charger_present error\n");
@@ -10058,7 +10058,7 @@ static const struct file_operations proc_ship_mode_operations = {
 #endif
 
 /* for usb notification */
-static int set_usb_redetec(const char *val, struct kernel_param *kp)
+static int set_usb_redetec(const char *val, const struct kernel_param *kp)
 {
 	struct smbchg_chip *chip = g_chip;
 	enum power_supply_type usb_supply_type;
