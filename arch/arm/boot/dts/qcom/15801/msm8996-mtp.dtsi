@@ -2112,6 +2112,26 @@
 			/delete-node/ qcom,pon_3;
 		};
 	};
+	qcom,pm8994@1 {
+		pwm@b100 {
+			qcom,lpg-lut-size = <0x7e>;
+		};
+		pwm@b200 {
+			qcom,lpg-lut-size = <0x7e>;
+		};
+		pwm@b300 {
+			qcom,lpg-lut-size = <0x7e>;
+		};
+		pwm@b400 {
+			qcom,lpg-lut-size = <0x7e>;
+		};
+		pwm@b500 {
+			qcom,lpg-lut-size = <0x7e>;
+		};
+		pwm@b600 {
+			qcom,lpg-lut-size = <0x7e>;
+		};
+	};
 };
 &pm8994_mpps {
 	/* Configure MPP2 as an Analog input to AMUX6 and read from channel 0x11 */
