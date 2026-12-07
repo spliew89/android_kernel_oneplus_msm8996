@@ -1,0 +1,7 @@
+include $(WLAN_ROOT)/configs/default_defconfig
+
+# Keep production-only performance instrumentation out of device builds.
+CONFIG_WLAN_POWER_DEBUGFS := n
+CONFIG_TRACE_RECORD_FEATURE := n
+CONFIG_PTT_SOCK_SVC_ENABLE := n
+CONFIG_WLAN_FEATURE_MOTION_DETECTION := n
