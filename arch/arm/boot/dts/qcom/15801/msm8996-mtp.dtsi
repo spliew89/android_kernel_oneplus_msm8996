@@ -1085,25 +1085,21 @@
 		label = "ramoops_mem";
 		reg = <0 0xAC000000 0 0x200000>;
 	};
+	/* global autoconfigured region for contiguous allocations */
+	linux,cma {
+		compatible = "shared-dma-pool";
+		alloc-ranges = <0 0x00000000 0 0xffffffff>;
+		reusable;
+		alignment = <0 0x400000>;
+		size = <0 0x2000000>;
+		linux,cma-default;
+	};
 };
 
 &firmware {
 	android {
-		fstab {
-			system {
-				compatible = "android,system";
-				dev = "/dev/block/platform/soc/624000.ufshc/by-name/system";
-				type = "ext4";
-				mnt_flags = "ro,barrier=1,discard";
-				fsmgr_flags = "wait";
-				status = "ok";
-			};
-		};
+		/delete-node/ fstab;
 	};
-};
-
-&android_vendor {
-	status = "disabled";
 };
 
 &i2c_6 { /* BLSP1 QUP6 */
