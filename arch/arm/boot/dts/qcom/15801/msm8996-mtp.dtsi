@@ -2352,6 +2352,20 @@
 	qcom,use-blink;
 };
 
+&msm_gpu {
+	qcom,idle-timeout = <64>; //msecs
+	qcom,tsens-name = "tsens_tz_sensor14";
+};
+
+&msm_vidc {
+	venus_secure_pixel_cb: secure_pixel_cb {
+		iommus = <&venus_smmu 0x104>,
+			<&venus_smmu 0x10c>;
+			//<&venus_smmu 0x110>,
+			//<&venus_smmu 0x12c>;
+	};
+};
+
 &pmi8994_flash0 {
 	qcom,current = <507>;
 };
