@@ -373,7 +373,6 @@
 
 &vendor{
 	mtp_batterydata: qcom,battery-data {
-		qcom,batt-id-range-pct = <15>;
 		#include "batterydata-op-3000mah.dtsi"
 		#include "batterydata-op-3400mah.dtsi"
 	};
