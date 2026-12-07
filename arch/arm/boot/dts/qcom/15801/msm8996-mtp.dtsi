@@ -1329,6 +1329,10 @@
 	status = "disabled";
 };
 
+&mdss_fb2 {
+	/delete-node/ qcom,cont-splash-memory;
+};
+
 //msm8996-pinctrl.dtsi start
 &tlmm {
 	/*Anderson-Config_UARTPIN_as_GPIO+[*/
