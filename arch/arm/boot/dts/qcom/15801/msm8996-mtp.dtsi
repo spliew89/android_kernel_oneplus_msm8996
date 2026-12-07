@@ -2382,3 +2382,74 @@
 &pmi8994_switch {
 	qcom,current = <507>;
 };
+
+&qcom_cedev {
+	qcom,msm-bus,vectors-KBps =
+			<55 512 0 0>,
+			<55 512 393600 393600>;
+};
+
+&qcom_crypto {
+	qcom,msm-bus,vectors-KBps =
+			<55 512 0 0>,
+			<55 512 393600 393600>;
+};
+
+&jpeg_smmu {
+	/delete-property/ qcom,bus-master-id;
+	qcom,msm-bus,name = "smmu-bus-client-jpeg";
+	qcom,msm-bus,num-cases = <2>;
+	qcom,msm-bus,num-paths = <1>;
+	qcom,msm-bus,vectors-KBps =
+				<62 512 0 0>,
+				<62 512 0 1000>;
+};
+&vfe_smmu {
+	/delete-property/ qcom,bus-master-id;
+	qcom,msm-bus,name = "smmu-bus-client-vfe";
+	qcom,msm-bus,num-cases = <2>;
+	qcom,msm-bus,num-paths = <1>;
+	qcom,msm-bus,vectors-KBps =
+				<29 512 0 0>,
+				<29 512 0 1000>;
+};
+&cpp_fd_smmu {
+	/delete-property/ qcom,bus-master-id;
+	qcom,msm-bus,name = "smmu-bus-client-cpp";
+	qcom,msm-bus,num-cases = <2>;
+	qcom,msm-bus,num-paths = <1>;
+	qcom,msm-bus,vectors-KBps =
+				<106 512 0 0>,
+				<106 512 0 1000>;
+};
+&venus_smmu {
+	/delete-property/ qcom,bus-master-id;
+	qcom,msm-bus,name = "smmu-bus-client-video-p0";
+	qcom,msm-bus,num-cases = <2>;
+	qcom,msm-bus,num-paths = <1>;
+	qcom,msm-bus,vectors-KBps =
+				<63 512 0 0>,
+				<63 512 0 1000>;
+};
+&mdp_smmu {
+	/delete-property/ qcom,bus-master-id;
+	qcom,msm-bus,name = "smmu-bus-client-mdp-port0";
+	qcom,msm-bus,num-cases = <2>;
+	qcom,msm-bus,num-paths = <1>;
+	qcom,msm-bus,vectors-KBps =
+				<22 512 0 0>,
+				<22 512 0 1000>;
+};
+&rot_smmu {
+	/delete-property/ qcom,bus-master-id;
+	qcom,msm-bus,name = "smmu-bus-client-rotator";
+	qcom,msm-bus,num-cases = <2>;
+	qcom,msm-bus,num-paths = <1>;
+	qcom,msm-bus,vectors-KBps =
+				<25 512 0 0>,
+				<25 512 0 1000>;
+};
+
+&spmi_bus {
+	qcom,reserved-chan = <511>;
+};
