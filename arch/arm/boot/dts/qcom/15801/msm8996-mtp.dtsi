@@ -2306,10 +2306,6 @@
 	oem,use_external_fg;
 };
 
-&lab_regulator {
-	com,qpnp-lab-max-precharge-time = <300>;
-};
-
 &pmi8994_wled {
 	status = "disabled";
 };
