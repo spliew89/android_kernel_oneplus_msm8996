@@ -1082,8 +1082,7 @@
 
 &reserved_memory {
 	ramoops_mem: ramoops_region@ac000000 {
-		compatible = "removed-dma-pool";
-		no-map;
+		label = "ramoops_mem";
 		reg = <0 0xAC000000 0 0x200000>;
 	};
 };
