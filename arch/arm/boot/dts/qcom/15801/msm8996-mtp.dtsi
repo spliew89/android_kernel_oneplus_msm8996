@@ -2102,6 +2102,9 @@
 &spmi_bus {
 	qcom,pm8994@0 {
 		qcom,power-on@800 {
+			qcom,pon-dbc-delay = <62>;
+			qcom,pon-sw-dbc-delay = <15500>;
+			qcom,pon-sw-debounce;
 			qcom,pon_1 {
 				qcom,s2-type = <7>;
 			};
