@@ -692,17 +692,6 @@
 		#pinctrl-1 = <&tri_state_key_suspend>;
 	};
 
-/*zhiguang.su@MultiMedia.AudioDrv , 2015/9/19, add for pa*/
-	i2c@7577000{
-	    status = "ok";
-        test_tfa9890:     tfa9890@36 {
-		  compatible = "nxp,tfa9890";
-		  reg = <0x36>;
-		  reset_gpio= <&tlmm 16 0>;
-		  status = "okay";
-		 };
-	};
-
 	gen-vkeys {
 		compatible = "qcom,gen-vkeys";
 		label = "synaptics_dsx";
@@ -1096,6 +1085,14 @@
 			pinctrl-names = "i2c_active", "i2c_sleep";
 			pinctrl-0 = <&i2c_3_active>;
 			pinctrl-1 = <&i2c_3_sleep>;
+			status = "ok";
+
+			tfa9890: tfa9890@36 {
+				compatible = "nxp,tfa9890";
+				reg = <0x36>;
+				reset_gpio = <&tlmm 16 0>;
+				status = "okay";
+			};
 	};
 
 	qcom,cnss {
