@@ -379,8 +379,10 @@ void fpc1020_input_destroy(struct fpc1020_data *fpc1020)
 {
 	dev_dbg(fpc1020->dev, "%s\n", __func__);
 
-	if (fpc1020->input_dev != NULL)
-		input_free_device(fpc1020->input_dev);
+	if (fpc1020->input_dev != NULL) {
+		input_unregister_device(fpc1020->input_dev);
+		fpc1020->input_dev = NULL;
+	}
 }
 
 #if defined(CONFIG_FB)
@@ -539,6 +541,7 @@ static int fpc1020_probe(struct platform_device *pdev)
 
 	enable_irq_wake( gpio_to_irq( fpc1020->irq_gpio ) );
 	wake_lock_init(&fpc1020->ttw_wl, WAKE_LOCK_SUSPEND, "fpc_ttw_wl");
+	fpc1020->prepared = true;
 	device_init_wakeup(fpc1020->dev, 1);
 
 	rc = sysfs_create_group(&dev->kobj, &attribute_group);
@@ -568,7 +571,47 @@ static int fpc1020_probe(struct platform_device *pdev)
 
 	dev_info(dev, "%s: ok\n", __func__);
 exit:
+	sysfs_remove_group(&dev->kobj, &attribute_group);
+#if defined(CONFIG_FB)
+	if (fpc1020->fb_notif.notifier_call)
+		fb_unregister_client(&fpc1020->fb_notif);
+#endif
+	if (fpc1020->prepared) {
+		if (wake_lock_active(&fpc1020->ttw_wl))
+			wake_unlock(&fpc1020->ttw_wl);
+		wake_lock_destroy(&fpc1020->ttw_wl);
+		fpc1020->prepared = false;
+	}
+	fpc1020_input_destroy(fpc1020);
+	device_init_wakeup(dev, 0);
+	if (gpio_is_valid(fpc1020->irq_gpio))
+		disable_irq_wake(gpio_to_irq(fpc1020->irq_gpio));
 	return rc;
+}
+
+static int fpc1020_remove(struct platform_device *pdev)
+{
+	struct fpc1020_data *fpc1020 = dev_get_drvdata(&pdev->dev);
+
+	if (!fpc1020)
+		return 0;
+
+	sysfs_remove_group(&pdev->dev.kobj, &attribute_group);
+#if defined(CONFIG_FB)
+	fb_unregister_client(&fpc1020->fb_notif);
+#endif
+	if (gpio_is_valid(fpc1020->irq_gpio))
+		disable_irq_wake(gpio_to_irq(fpc1020->irq_gpio));
+	device_init_wakeup(&pdev->dev, 0);
+	if (fpc1020->prepared) {
+		if (wake_lock_active(&fpc1020->ttw_wl))
+			wake_unlock(&fpc1020->ttw_wl);
+		wake_lock_destroy(&fpc1020->ttw_wl);
+		fpc1020->prepared = false;
+	}
+	fpc1020_input_destroy(fpc1020);
+	dev_set_drvdata(&pdev->dev, NULL);
+	return 0;
 }
 
 
@@ -585,6 +628,7 @@ static struct platform_driver fpc1020_driver = {
 		.of_match_table = fpc1020_of_match,
 	},
 	.probe = fpc1020_probe,
+	.remove = fpc1020_remove,
 };
 module_platform_driver(fpc1020_driver);
 
