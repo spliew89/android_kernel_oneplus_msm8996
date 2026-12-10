@@ -4253,15 +4253,34 @@ static int synaptics_ts_remove(struct i2c_client *client)
 
 #ifndef TPD_USE_EINT
 	hrtimer_cancel(&ts->timer);
+#else
+	free_irq(ts->irq, ts);
 #endif
+
+	cancel_delayed_work_sync(&ts->speed_up_work);
+	cancel_delayed_work_sync(&ts->base_work);
+	cancel_work_sync(&ts->base_work_intr);
+
+	if (synaptics_wq) {
+		destroy_workqueue(synaptics_wq);
+		synaptics_wq = NULL;
+	}
+	if (get_base_report) {
+		destroy_workqueue(get_base_report);
+		get_base_report = NULL;
+	}
 
 	for(attr_count = 0; attr_count < ARRAY_SIZE(attrs_oem); attr_count++){
 		sysfs_remove_file(&ts->input_dev->dev.kobj, &attrs_oem[attr_count].attr);
 	}
+	device_remove_file(&client->dev, &dev_attr_test_limit);
+	device_remove_file(&client->dev, &dev_attr_tp_fw_update);
+
 	input_unregister_device(ts->input_dev);
 	input_free_device(ts->input_dev);
+	tpd_power(ts, 0);
 	kfree(ts);
-	tpd_power(ts,0);
+	ts_g = NULL;
 	return 0;
 }
 
@@ -4404,8 +4423,16 @@ static int synaptics_i2c_resume(struct device *dev)
 	if (ts->gesture_enable == 1) {
 		/*disable gpio wake system through intterrupt*/
 		disable_irq_wake(ts->irq);
-		synaptics_rmi4_i2c_write_byte(ts->client, 0xff, 0x00 );
+		ret = synaptics_rmi4_i2c_write_byte(ts->client, 0xff, 0x00);
+		if (ret < 0) {
+			TPD_ERR("%s failed to select page 0\n", __func__);
+			return ret;
+		}
 		ret = synaptics_rmi4_i2c_read_word(ts->client, F01_RMI_DATA_BASE);
+		if (ret < 0) {
+			TPD_ERR("%s failed to read controller status\n", __func__);
+			return ret;
+		}
 		TPD_ERR("%s check status:0x%x\n", __func__,ret&0xffff);
 	}
 	return 0;
