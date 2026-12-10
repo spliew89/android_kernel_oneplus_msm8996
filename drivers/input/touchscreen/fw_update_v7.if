@@ -1229,7 +1229,9 @@ static int fwu_read_f34_v7_queries(void)
 
 free:
 	kfree(fwu->read_config_buf);
-	return 0;
+	fwu->read_config_buf = NULL;
+	fwu->read_config_buf_size = 0;
+	return retval;
 }
 
 static int fwu_read_f34_queries(void)
