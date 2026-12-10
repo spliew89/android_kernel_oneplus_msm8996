@@ -403,18 +403,21 @@ int remote_rmi4_i2c_write(unsigned short addr, unsigned char *data, unsigned sho
 {
 	int retval;
 	unsigned char retry;
-	unsigned char buf[length + 1];
+	unsigned char *buf;
 	struct i2c_client* i2c_client = remote_rmi4_get_i2c_client();
-	struct i2c_msg msg[] = {
-		{
-			.addr = i2c_client->addr,
-			.flags = 0,
-			.len = length + 1,
-			.buf = buf,
-		}
-	};
+	struct i2c_msg msg[1];
 
+	if (!i2c_client || length == 0 || length > BUFFER_SIZE)
+		return -EINVAL;
 
+	buf = kzalloc(length + 1, GFP_KERNEL);
+	if (!buf)
+		return -ENOMEM;
+
+	msg[0].addr = i2c_client->addr;
+	msg[0].flags = 0;
+	msg[0].len = length + 1;
+	msg[0].buf = buf;
     retval = remote_rmit_set_page(addr);
 	if (retval < 0)
 		goto exit;
@@ -436,6 +439,7 @@ int remote_rmi4_i2c_write(unsigned short addr, unsigned char *data, unsigned sho
 
 exit:
 	remote_rmit_put_page();
+	kfree(buf);
 
 	return retval;
 }
@@ -471,7 +475,6 @@ static loff_t rmidev_llseek(struct file *filp, loff_t off, int whence)
 {
 	loff_t newpos;
 	struct rmidev_data *dev_data = filp->private_data;
-    //printk("synap %s\n",__func__);
 	if (IS_ERR(dev_data)) {
 		pr_err("%s: Pointer of char device data is invalid", __func__);
 		return -EBADF;
@@ -523,9 +526,8 @@ static ssize_t rmidev_read(struct file *filp, char __user *buf,
 		size_t count, loff_t *f_pos)
 {
 	ssize_t retval;
-	unsigned char tmpbuf[count + 1];
+	unsigned char *tmpbuf;
 	struct rmidev_data *dev_data = filp->private_data;
-    //printk("synap %s\n",__func__);
 	if (IS_ERR(dev_data)) {
 		pr_err("%s: Pointer of char device data is invalid", __func__);
 		return -EBADF;
@@ -535,8 +537,20 @@ static ssize_t rmidev_read(struct file *filp, char __user *buf,
 	if (count == 0)
 		return 0;
 
-	if (count > (REG_ADDR_LIMIT - *f_pos))
+	if (*f_pos < 0 || *f_pos > REG_ADDR_LIMIT)
+		return -EINVAL;
+
+	if (count > BUFFER_SIZE)
+		count = BUFFER_SIZE;
+
+	if (count > (size_t)(REG_ADDR_LIMIT - *f_pos))
 		count = REG_ADDR_LIMIT - *f_pos;
+	if (count == 0)
+		return 0;
+
+	tmpbuf = kzalloc(count, GFP_KERNEL);
+	if (!tmpbuf)
+		return -ENOMEM;
 
 	mutex_lock(dev_data->pdata->pmutex);
 	mutex_lock(&(dev_data->file_mutex));
@@ -556,6 +570,7 @@ static ssize_t rmidev_read(struct file *filp, char __user *buf,
 clean_up:
 	mutex_unlock(&(dev_data->file_mutex));
 	mutex_unlock(dev_data->pdata->pmutex);
+	kfree(tmpbuf);
 
 	return retval;
 }
@@ -572,9 +587,8 @@ static ssize_t rmidev_write(struct file *filp, const char __user *buf,
 		size_t count, loff_t *f_pos)
 {
 	ssize_t retval;
-	unsigned char tmpbuf[count + 1];
+	unsigned char *tmpbuf;
 	struct rmidev_data *dev_data = filp->private_data;
-    printk("synap %s\n",__func__);
 
 	if (IS_ERR(dev_data)) {
 		pr_err("%s: Pointer of char device data is invalid", __func__);
@@ -585,11 +599,25 @@ static ssize_t rmidev_write(struct file *filp, const char __user *buf,
 	if (count == 0)
 		return 0;
 
-	if (count > (REG_ADDR_LIMIT - *f_pos))
-		count = REG_ADDR_LIMIT - *f_pos;
+	if (*f_pos < 0 || *f_pos > REG_ADDR_LIMIT)
+		return -EINVAL;
 
-	if (copy_from_user(tmpbuf, buf, count))
+	if (count > BUFFER_SIZE)
+		count = BUFFER_SIZE;
+
+	if (count > (size_t)(REG_ADDR_LIMIT - *f_pos))
+		count = REG_ADDR_LIMIT - *f_pos;
+	if (count == 0)
+		return 0;
+
+	tmpbuf = kzalloc(count, GFP_KERNEL);
+	if (!tmpbuf)
+		return -ENOMEM;
+
+	if (copy_from_user(tmpbuf, buf, count)) {
+		kfree(tmpbuf);
 		return -EFAULT;
+	}
 
 	mutex_lock(dev_data->pdata->pmutex);
 	mutex_lock(&(dev_data->file_mutex));
@@ -604,6 +632,7 @@ static ssize_t rmidev_write(struct file *filp, const char __user *buf,
 
 	mutex_unlock(&(dev_data->file_mutex));
 	mutex_unlock(dev_data->pdata->pmutex);
+	kfree(tmpbuf);
 
 	return retval;
 }
@@ -613,7 +642,6 @@ static int rmidev_create_attr(bool create) {
 	unsigned char attr_count;
 	struct input_dev *input_dev = remote_rmi4_get_input();
 
-    printk("synap %s\n",__func__);
 	if(!create)
 		goto err_sysfs_attrs ;
 
@@ -698,7 +726,6 @@ static int rmidev_open(struct inode *inp, struct file *filp)
 	int retval = 0;
 	struct rmidev_data *dev_data =
 			container_of(inp->i_cdev, struct rmidev_data, main_dev);
-    printk("synap %s\n",__func__);
 
 	if (!dev_data)
 		return -EACCES;
@@ -771,6 +798,9 @@ static void rmidev_device_cleanup(struct rmidev_data *dev_data)
 
 	if (dev_data) {
 		devno = dev_data->main_dev.dev;
+
+		cancel_delayed_work_sync(&delay_work);
+		rmidev_create_attr(false);
 
 		if (dev_data->device_class)
 			device_destroy(dev_data->device_class, devno);
@@ -918,17 +948,25 @@ int register_remote_device(struct remotepanel_data *pdata)
 	return 0;
 
 err_char_device:
-	remote_free_panel_data(dev_data->pdata);
 	rmidev_device_cleanup(dev_data);
+	pdata = NULL;
 	kfree(dev_data);
 
 err_dev_data:
+	remote_free_panel_data(pdata);
+	pdata = NULL;
 	unregister_chrdev_region(dev_no, 1);
 
 err_device_region:
+	if (pdata)
+		remote_free_panel_data(pdata);
+	pdata = NULL;
 	class_destroy(rmidev_device_class);
 
 err_device_class:
+	if (pdata)
+		remote_free_panel_data(pdata);
+	pdata = NULL;
 	kfree(rmidev);
 	rmidev = NULL;
 err_rmidev:
@@ -943,13 +981,14 @@ void unregister_remote_device(void)
 	if (!rmidev)
 		return;
 
+	cancel_delayed_work_sync(&delay_work);
+	rmidev_create_attr(false);
+
 	dev_data = rmidev->data;
 	if (dev_data) {
 		rmidev_device_cleanup(dev_data);
 		kfree(dev_data);
 	}
-
-	unregister_chrdev_region(rmidev->dev_no, 1);
 
 	class_destroy(rmidev_device_class);
 
