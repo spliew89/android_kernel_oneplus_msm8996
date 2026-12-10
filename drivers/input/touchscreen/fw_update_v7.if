@@ -1888,19 +1888,29 @@ int fwu_start_reflash(const unsigned char *fw_image, struct i2c_client *client)
 	}
 	TPD_ERR("CMD_ERASE_UI_CONFIG.............\n");
 	retval = fwu_write_f34_command(CMD_ERASE_UI_CONFIG);
+	if (retval < 0)
+		goto exit_free_fwu;
 	retval = fwu_wait_for_idle(ERASE_WAIT_MS, true);
 	if (retval < 0){
 		TPD_ERR("CMD_ERASE_UI_FIRMWARE timeout!\n");
 		goto exit_free_fwu;
 	}
 
-	if (1){
-		retval = fwu_write_firmware();
-	}else{
-		retval = fwu_do_reflash();
-	}
+	retval = fwu_write_firmware();
+	if (retval < 0)
+		goto exit_free_fwu;
+
 	retval = fwu_write_ui_configuration();
-	synaptics_rmi4_i2c_write_byte(fwu->client,fwu->bl_reset_add,0x01);//reset tp   
+	if (retval < 0)
+		goto exit_free_fwu;
+
+	retval = synaptics_rmi4_i2c_write_byte(fwu->client,
+			fwu->bl_reset_add, 0x01);
+	if (retval < 0)
+		goto exit_free_fwu;
+
+	kfree(fwu);
+	fwu = NULL;
 	return retval;
 
 exit_free_fwu:
