@@ -834,13 +834,17 @@ static int fwu_wait_for_idle(int timeout_ms, bool poll)
 {
 	int count = 0;
 	int timeout_count = ((timeout_ms * 1000) / MAX_SLEEP_TIME_US) + 1;
+	int retval;
 
 	do {
 		usleep_range(MIN_SLEEP_TIME_US, MAX_SLEEP_TIME_US);
 
 		count++;
-		if (poll || (count == timeout_count))
-			fwu_read_flash_status();
+		if (poll || (count == timeout_count)) {
+			retval = fwu_read_flash_status();
+			if (retval < 0)
+				return retval;
+		}
 
 		if ((fwu->command == CMD_IDLE) && (fwu->flash_status == 0x00))
 			return 0;
