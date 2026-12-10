@@ -1840,10 +1840,16 @@ int fwu_start_reflash(const unsigned char *fw_image, struct i2c_client *client)
 	fwu->client = client;
 
 	retval = scan_pdt();
+	if (retval < 0)
+		goto exit_free_fwu;
 	fwu->image = fw_image;
 
-	fwu_read_f34_queries();
+	retval = fwu_read_f34_queries();
+	if (retval < 0)
+		goto exit_free_fwu;
 	retval = fwu_parse_image_info(fw);
+	if (retval < 0)
+		goto exit_free_fwu;
 
 	retval = fwu_read_flash_status();
 	if (retval < 0)
