@@ -1429,6 +1429,11 @@ static int fwu_check_ui_firmware_size(void)
 {
 	unsigned short block_count;
 
+	if (!fwu->block_size)
+		return -EINVAL;
+	if (fwu->img.ui_firmware.size % fwu->block_size)
+		return -EINVAL;
+
 	block_count = fwu->img.ui_firmware.size / fwu->block_size;
 
 	if (block_count != fwu->blkcount.ui_firmware) {
@@ -1443,6 +1448,11 @@ static int fwu_check_ui_configuration_size(void)
 {
 	unsigned short block_count;
 
+	if (!fwu->block_size)
+		return -EINVAL;
+	if (fwu->img.ui_config.size % fwu->block_size)
+		return -EINVAL;
+
 	block_count = fwu->img.ui_config.size / fwu->block_size;
 
 	if (block_count != fwu->blkcount.ui_config) {
@@ -1456,6 +1466,11 @@ static int fwu_check_ui_configuration_size(void)
 static int fwu_check_bl_configuration_size(void)
 {
 	unsigned short block_count;
+
+	if (!fwu->block_size)
+		return -EINVAL;
+	if (fwu->img.bl_config.size % fwu->block_size)
+		return -EINVAL;
 
 	block_count = fwu->img.bl_config.size / fwu->block_size;
 
