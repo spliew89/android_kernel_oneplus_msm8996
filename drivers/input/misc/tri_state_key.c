@@ -79,16 +79,17 @@ static int set_gpio_by_pinctrl(void)
 #endif
 static void switch_dev_work(struct work_struct *work)
 {
-
+	struct switch_dev_data *data =
+		container_of(work, struct switch_dev_data, work);
 	int key1,key2,key3;
 	//pr_err("%s  gpio_get_value(%d)=%d\n",__func__,switch_data->key1_gpio,gpio_get_value(switch_data->key1_gpio));
 	//pr_err("%s  gpio_get_value(%d)=%d\n",__func__,switch_data->key2_gpio,gpio_get_value(switch_data->key2_gpio));
 	//pr_err("%s  gpio_get_value(%d)=%d\n",__func__,switch_data->key3_gpio,gpio_get_value(switch_data->key3_gpio));
 
-      mutex_lock(&sem);
-	key1=gpio_get_value(switch_data->key1_gpio);
-	key2=gpio_get_value(switch_data->key2_gpio);
-	key3=gpio_get_value(switch_data->key3_gpio);
+	mutex_lock(&sem);
+	key1=gpio_get_value(data->key1_gpio);
+	key2=gpio_get_value(data->key2_gpio);
+	key3=gpio_get_value(data->key3_gpio);
 
 	if(((key1==0)&&(key2==1)&&(key3==1))||((key1==1)&&(key2==0)&&(key3==1))||((key1==1)&&(key2==1)&&(key3==0)))
 	{
@@ -96,41 +97,40 @@ static void switch_dev_work(struct work_struct *work)
 		//pr_err("%s  gpio_22get_value(%d)=%d\n",__func__,switch_data->key3_gpio,gpio_get_value(switch_data->key3_gpio));
 		if(!key2)
 		{
-		    switch_set_state(&switch_data->sdev, MODE_DO_NOT_DISTURB);
+		    switch_set_state(&data->sdev, MODE_DO_NOT_DISTURB);
 		}
 
 		if(!key3)
 		{
-		    switch_set_state(&switch_data->sdev, MODE_NORMAL);
+		    switch_set_state(&data->sdev, MODE_NORMAL);
 
 		}
 
 		if(!key1)
 		{
-		    switch_set_state(&switch_data->sdev, MODE_MUTE);
+		    switch_set_state(&data->sdev, MODE_MUTE);
 		}
 
-        printk(KERN_ERR "%s ,tristatekey set to state(%d) \n",__func__,switch_data->sdev.state);
+        dev_dbg(data->dev, "%s: tristate key state=%d\n",
+			__func__, data->sdev.state);
 	}
 	mutex_unlock(&sem);
 }
 irqreturn_t switch_dev_interrupt(int irq, void *_dev)
 {
-//printk("%s\n",__func__);
-    schedule_work(&switch_data->work);
+	struct switch_dev_data *data = _dev;
+
+	schedule_work(&data->work);
 
 		return IRQ_HANDLED;
 }
 
 static void timer_handle(unsigned long arg)
 {
-    //mod_timer(&s_timer, jiffies + HZ);
-  //  if(set_gpio_by_pinctrl() < 0)
-   //      printk(KERN_ERR "tristate_key set_gpio_by_pinctrl FAILD!!!. \n");
-    schedule_work(&switch_data->work);
-    //del_timer(&switch_data->s_timer);
+	struct switch_dev_data *data = (struct switch_dev_data *)arg;
 
-    //printk(KERN_ERR "tristate_key set gpio77 timer. \n");
+	schedule_work(&data->work);
+	mod_timer(&data->s_timer, jiffies + 5 * HZ);
 }
 
 /* //no need cause switch_class.c state_show()
@@ -306,6 +306,8 @@ static int tristate_dev_probe(struct platform_device *pdev)
 	//void __iomem *cfg_reg;
 
         switch_data = kzalloc(sizeof(struct switch_dev_data), GFP_KERNEL);
+        if (!switch_data)
+                return -ENOMEM;
         switch_data->dev = dev;
         #if 0
 	    switch_data->key_pinctrl = devm_pinctrl_get(switch_data->dev);
@@ -442,6 +444,7 @@ static int tristate_dev_probe(struct platform_device *pdev)
 
         init_timer(&switch_data->s_timer);
         switch_data->s_timer.function = &timer_handle;
+        switch_data->s_timer.data = (unsigned long)switch_data;
         switch_data->s_timer.expires = jiffies + 5*HZ;
 
         add_timer(&switch_data->s_timer);
@@ -454,12 +457,27 @@ static int tristate_dev_probe(struct platform_device *pdev)
         switch_data->sdev.name = DRV_NAME;
        	error = switch_dev_register(&switch_data->sdev);
 	    if (error < 0)
-		    goto err_request_gpio;
+		    goto err_switch_register;
 		 //set_gpio_by_pinctrl();
         //report the first switch
         //switch_dev_work(&switch_data->work);
         return 0;
 
+err_switch_register:
+	del_timer_sync(&switch_data->s_timer);
+	disable_irq_wake(switch_data->irq_key1);
+	disable_irq_wake(switch_data->irq_key2);
+	disable_irq_wake(switch_data->irq_key3);
+	free_irq(switch_data->irq_key1, switch_data);
+	free_irq(switch_data->irq_key2, switch_data);
+	free_irq(switch_data->irq_key3, switch_data);
+	cancel_work_sync(&switch_data->work);
+	gpio_free(switch_data->key1_gpio);
+	gpio_free(switch_data->key2_gpio);
+	gpio_free(switch_data->key3_gpio);
+	kfree(switch_data);
+	switch_data = NULL;
+	return error;
 
 err_request_gpio:
 	switch_dev_unregister(&switch_data->sdev);
@@ -477,13 +495,26 @@ err_switch_dev_register:
 
 static int tristate_dev_remove(struct platform_device *pdev)
 {
-printk("%s\n",__func__);
-	cancel_work_sync(&switch_data->work);
-	gpio_free(switch_data->key1_gpio);
-	gpio_free(switch_data->key2_gpio);
-	gpio_free(switch_data->key3_gpio);
-	switch_dev_unregister(&switch_data->sdev);
-	kfree(switch_data);
+	struct switch_dev_data *data = switch_data;
+
+	dev_dbg(&pdev->dev, "%s\n", __func__);
+	if (!data)
+		return 0;
+
+	del_timer_sync(&data->s_timer);
+	cancel_work_sync(&data->work);
+	disable_irq_wake(data->irq_key1);
+	disable_irq_wake(data->irq_key2);
+	disable_irq_wake(data->irq_key3);
+	free_irq(data->irq_key1, data);
+	free_irq(data->irq_key2, data);
+	free_irq(data->irq_key3, data);
+	gpio_free(data->key1_gpio);
+	gpio_free(data->key2_gpio);
+	gpio_free(data->key3_gpio);
+	switch_dev_unregister(&data->sdev);
+	kfree(data);
+	switch_data = NULL;
 
 	return 0;
 }
