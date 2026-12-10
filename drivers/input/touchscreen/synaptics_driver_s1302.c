@@ -2178,9 +2178,18 @@ static int synaptics_ts_remove(struct i2c_client *client)
 	if( fb_unregister_client(&ts->fb_notif) )
 		dev_err(&client->dev, "Error occurred while unregistering fb_notifier.\n");
 #endif
+
+	cancel_work_sync(&ts->pm_work);
+	if (ts->using_polling)
+		cancel_delayed_work_sync(&ts->dwork);
+	else
+		free_irq(ts->irq, ts);
+
 	input_unregister_device(ts->input_dev);
 	input_free_device(ts->input_dev);
+	tc_power(ts, 0);
 	kfree(ts);
+	tc_g = NULL;
 	return 0;
 }
 
@@ -2225,9 +2234,8 @@ static int synaptics_ts_resume(struct device *dev)
 
 	TPD_DEBUG("%s is called\n", __func__);
 	if(ts->input_dev == NULL) {
-		ret = -ENOMEM;
-		TPD_ERR("input_dev  registration is not complete\n");
-		goto ERR_RESUME;
+		TPD_ERR("input_dev registration is not complete\n");
+		return -ENODEV;
 	}
 
 	ts->is_suspended = 0;
@@ -2238,9 +2246,8 @@ static int synaptics_ts_resume(struct device *dev)
 		TPD_ERR("%s: failed for page select try again later\n", __func__);
 		msleep(20);
 		ret = i2c_smbus_write_byte_data(ts->client, 0xff, 0x0);
-		if( ret < 0 ){
-			TPD_ERR("%s: failed for page select try again later\n", __func__);
-		}
+		if (ret < 0)
+			goto ERR_RESUME;
 	}
 
 	ret = i2c_smbus_write_byte_data(ts->client, F01_RMI_CTRL_BASE, 0x80);
@@ -2255,7 +2262,7 @@ static int synaptics_ts_resume(struct device *dev)
 	TPD_DEBUG("%s:normal end!\n", __func__);
 ERR_RESUME:
 	mutex_unlock(&ts->mutex);
-	return 0;
+	return ret;
 }
 
 #if defined(CONFIG_FB)
