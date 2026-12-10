@@ -1873,9 +1873,13 @@ int fwu_start_reflash(const unsigned char *fw_image, struct i2c_client *client)
 	}
 	TPD_ERR("fwu->bl_version[%d] fwu->in_bl_mode[%d]\n",fwu->bl_version,fwu->in_bl_mode);
 	retval = scan_pdt();
+	if (retval < 0)
+		goto exit_free_fwu;
 
 	TPD_ERR("CMD_ERASE_UI_FIRMWARE.....................\n");
 	retval = fwu_write_f34_command(CMD_ERASE_UI_FIRMWARE);
+	if (retval < 0)
+		goto exit_free_fwu;
 
 	retval = fwu_wait_for_idle(ERASE_WAIT_MS, true);
 	if (retval < 0){
