@@ -526,6 +526,10 @@ static int fpc1020_probe(struct platform_device *pdev)
 
 	irqf = IRQF_TRIGGER_RISING | IRQF_ONESHOT;
 	mutex_init(&fpc1020->lock);
+	wake_lock_init(&fpc1020->ttw_wl, WAKE_LOCK_SUSPEND, "fpc_ttw_wl");
+	fpc1020->prepared = true;
+	device_init_wakeup(fpc1020->dev, 1);
+
 	rc = devm_request_threaded_irq(dev, gpio_to_irq(fpc1020->irq_gpio),
 			NULL, fpc1020_irq_handler, irqf,
 			dev_name(dev), fpc1020);
@@ -540,9 +544,6 @@ static int fpc1020_probe(struct platform_device *pdev)
 	//disable_irq_wake( gpio_to_irq( fpc1020->irq_gpio ) );
 
 	enable_irq_wake( gpio_to_irq( fpc1020->irq_gpio ) );
-	wake_lock_init(&fpc1020->ttw_wl, WAKE_LOCK_SUSPEND, "fpc_ttw_wl");
-	fpc1020->prepared = true;
-	device_init_wakeup(fpc1020->dev, 1);
 
 	rc = sysfs_create_group(&dev->kobj, &attribute_group);
 	if (rc) {
@@ -570,6 +571,8 @@ static int fpc1020_probe(struct platform_device *pdev)
     #endif
 
 	dev_info(dev, "%s: ok\n", __func__);
+	return 0;
+
 exit:
 	sysfs_remove_group(&dev->kobj, &attribute_group);
 #if defined(CONFIG_FB)
